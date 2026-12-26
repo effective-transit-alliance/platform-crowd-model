@@ -1103,7 +1103,6 @@ class CoreScenario:
     walking_speed: float
 
     stopping_position_step: float
-    coarse_stopping_position_steps: int
     stopping_dwell_tolerance: int
     stopping_occupants_tolerance: float
 
@@ -1159,7 +1158,6 @@ def core_scenario(params: Params) -> CoreScenario:
         door_flow_rate=assumptions.door_flow_rate,
         walking_speed=assumptions.walking_speed,
         stopping_position_step=STOPPING_POSITION_STEP,
-        coarse_stopping_position_steps=COARSE_STOPPING_POSITION_STEP // STOPPING_POSITION_STEP,
         stopping_dwell_tolerance=whole_seconds(assumptions.stopping_dwell_tolerance),
         stopping_occupants_tolerance=STOPPING_OCCUPANTS_TOLERANCE,
     )
@@ -1259,7 +1257,10 @@ def simulate(
 
 
 CONSERVATION_TOLERANCE = 1e-6
-"""How far off `check_conservation`'s totals can be (pax), for floating-point rounding."""
+"""
+How far off `check_conservation`'s totals can be (pax).
+`_core` counts passengers exactly, so this only allows for adding up its totals as floats.
+"""
 
 
 def check_conservation(
@@ -1334,12 +1335,6 @@ so dwells choose between positions differing by less than a passenger,
 which barely changes NFPA 130's times, rather than floating-point rounding.
 """
 
-COARSE_STOPPING_POSITION_STEP = 85
-"""
-Distance (ft) between the stopping positions `best_stopping_position` tries first,
-a car's length, before trying every `STOPPING_POSITION_STEP` around the best of them.
-"""
-
 
 def best_stopping_position(params: Params) -> Params:
     """
@@ -1349,10 +1344,9 @@ def best_stopping_position(params: Params) -> Params:
     of the shortest it can be,
     counting occupants within `STOPPING_OCCUPANTS_TOLERANCE` of the fewest as tied,
     and if tied, where the longest and then the total dwell are shortest,
-    of every position `STOPPING_POSITION_STEP` apart with the train on the platform.
-    It tries every position `COARSE_STOPPING_POSITION_STEP` apart first,
-    then every position within that of the best of them,
-    in parallel in `_core`, in Rust.
+    of every position `STOPPING_POSITION_STEP` apart with the train on the platform,
+    and if still tied, the easternmost.
+    It runs in `_core`, in Rust.
     """
     return dataclasses.replace(
         params, train_east_end=_core.best_stopping_position(core_scenario(params))

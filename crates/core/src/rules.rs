@@ -1,0 +1,160 @@
+//! What a scenario fixes for every stopping position, in the units the simulation counts in.
+
+use crate::scenario::Role;
+use crate::scenario::Scenario;
+
+/// Passengers, in units of 1 / `PAX` of one, so adding and subtracting them is exact:
+/// everyone who arrives is accounted for, and no rounding errors decide the model's choices.
+pub type Pax = i32;
+
+/// One passenger. A `Pax` holds 65,535 of them, about 32 trains' worth.
+pub const PAX: Pax = 1 << 15;
+
+/// The most VCEs a platform can have, so each step's loops over them are over whole SIMD registers.
+/// It must be a power of 2, for `VCE_MASK`.
+pub const MAX_VCES: usize = 16;
+
+/// The most cars a train can have, a power of 2, too.
+pub const MAX_CARS: usize = 16;
+
+/// Something for each VCE, padded with VCEs nobody can use.
+pub type PerVce<T> = [T; MAX_VCES];
+
+/// Something for each car, padded with cars nobody can walk to.
+pub type PerCar<T> = [T; MAX_CARS];
+
+/// Bits of a time key below its time, which hold which VCE or car it's for.
+const INDEX_BITS: u32 = MAX_VCES.ilog2();
+const _: () = assert!(MAX_VCES.is_power_of_two() && MAX_CARS == MAX_VCES);
+
+/// Time keys per second, i.e. they count about a millisecond each.
+const KEYS_PER_SECOND: u32 = 1 << 10;
+
+/// A time key is a time to get to a VCE or car with its index in the low bits,
+/// so the least key is the soonest, and the westernmost of any tied,
+/// which one `min` finds instead of comparing times and then indices.
+pub type TimeKey = u32;
+
+/// The key of walking to `index` in `seconds`.
+pub fn walk_key(seconds: u32, index: usize) -> TimeKey {
+    ((seconds * KEYS_PER_SECOND) << INDEX_BITS) | index as u32
+}
+
+/// The whole seconds in `key`.
+pub fn key_seconds(key: TimeKey) -> usize {
+    (key >> (INDEX_BITS + KEYS_PER_SECOND.ilog2())) as usize
+}
+
+/// Which VCE or car `key` is for.
+pub fn key_index(key: TimeKey) -> usize {
+    key as usize % MAX_VCES
+}
+
+/// Later than any other time, for what nobody can use.
+pub const NEVER_KEY: TimeKey = 1 << 31;
+
+/// All ones if `condition`, or else all zeros, to select with `&` in loops over every VCE.
+pub fn mask(condition: bool) -> i32 {
+    -i32::from(condition)
+}
+
+fn pax(value: f64) -> Pax {
+    (value * f64::from(PAX)).round() as Pax
+}
+
+/// `pax` as a number of passengers.
+pub fn to_f64(pax: Pax) -> f64 {
+    f64::from(pax) / f64::from(PAX)
+}
+
+/// A scenario's numbers in the simulation's units.
+pub struct Rules {
+    pub scenario: Scenario,
+    pub vces: usize,
+    /// Each VCE's capacity in one direction each step.
+    pub capacities: PerVce<Pax>,
+    /// The most going up each VCE each step with others still coming down it.
+    pub bidirectional_limits: PerVce<Pax>,
+    /// Masks of each VCE's role.
+    pub stairs: PerVce<i32>,
+    pub reversible: PerVce<i32>,
+    pub always_down: PerVce<i32>,
+    pub any_reversible: bool,
+    /// How much later (in time keys, before `INDEX_BITS`) each passenger ahead makes the next go up.
+    wait_per_pax: PerVce<f32>,
+
+    pub arriving_per_train: Pax,
+    pub departing_per_train: Pax,
+    /// The most each door lets through each step, alighting or boarding.
+    pub door_rate: Pax,
+    pub car_full: Pax,
+    pub escalator_reversal: Pax,
+}
+
+impl Rules {
+    /// `scenario`'s rules, or why it's too big to simulate.
+    pub fn new(scenario: Scenario) -> Result<Self, String> {
+        let vces = scenario.vce_capacities.len();
+        if vces > MAX_VCES || scenario.cars > MAX_CARS {
+            return Err(format!(
+                "{vces} VCEs and {} cars are more than `MAX_VCES`, {MAX_VCES}, or `MAX_CARS`, {MAX_CARS}",
+                scenario.cars
+            ));
+        }
+        let everyone = scenario.trains as f64
+            * (scenario.arriving_pax_per_train + scenario.departing_pax_per_train);
+        if everyone > to_f64(Pax::MAX) {
+            return Err(format!("{everyone} passengers are more than `Pax` holds"));
+        }
+        let per_vce = |value: &dyn Fn(usize) -> i32| -> PerVce<i32> {
+            std::array::from_fn(|vce| if vce < vces { value(vce) } else { 0 })
+        };
+        let role = |role: Role| per_vce(&|vce| mask(scenario.roles[vce] == role));
+        let capacities = per_vce(&|vce| pax(scenario.vce_capacities[vce]));
+        let reversible = role(Role::Reversible);
+        Ok(Self {
+            vces,
+            capacities,
+            bidirectional_limits: per_vce(&|vce| pax(scenario.bidirectional_limits[vce])),
+            stairs: role(Role::Stair),
+            reversible,
+            always_down: role(Role::Down),
+            any_reversible: reversible.contains(&mask(true)),
+            wait_per_pax: std::array::from_fn(|vce| {
+                if vce >= vces || scenario.vce_choice_nearest {
+                    0.0
+                } else {
+                    KEYS_PER_SECOND as f32 / capacities[vce] as f32
+                }
+            }),
+            arriving_per_train: pax(scenario.arriving_pax_per_train),
+            departing_per_train: pax(scenario.departing_pax_per_train),
+            door_rate: pax(scenario.door_flow_rate),
+            car_full: pax(scenario.car_full),
+            escalator_reversal: pax(scenario.escalator_reversal_pax),
+            scenario,
+        })
+    }
+
+    /// How long each VCE takes to take `pax` up, as time keys without an index.
+    pub fn waits(&self, pax: &PerVce<Pax>) -> PerVce<TimeKey> {
+        std::array::from_fn(|vce| {
+            ((pax[vce] as f32 * self.wait_per_pax[vce]) as i32 as TimeKey) << INDEX_BITS
+        })
+    }
+
+    /// When each train's scheduled to arrive.
+    pub fn scheduled(&self, train: usize) -> i64 {
+        train as i64 * self.scenario.headway
+    }
+
+    /// When the simulation starts: when the first departing passengers come down,
+    /// or the first train arrives.
+    pub fn start_time(&self) -> i64 {
+        self.scenario
+            .release_times
+            .iter()
+            .copied()
+            .fold(0, i64::min)
+    }
+}

@@ -1,0 +1,57 @@
+"""Test the search for where trains stop."""
+
+import dataclasses
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from platform_crowd_model import _core, model
+
+
+def stopping_positions(scenario: model.CoreScenario) -> list[float]:
+    """Every position the search chooses from, from the platform's east end west."""
+    slack = abs(scenario.platform_length - scenario.train_length)
+    steps = int(slack // scenario.stopping_position_step)
+    if scenario.train_length > scenario.platform_length:
+        steps = 0
+    return [
+        scenario.platform_east_end - step * scenario.stopping_position_step
+        for step in range(steps + 1)
+    ]
+
+
+def score(scenario: model.CoreScenario, train_east_end: float) -> tuple[float, int, int]:
+    """The most occupants at once, and the longest and total dwells, per the whole simulation."""
+    result = _core.simulate_core(scenario, train_east_end, record_time_series=False)
+    assert result.finished
+    dwells = [dwell for dwell in result.dwells if dwell is not None]
+    return result.max_occupants, max(dwells), sum(dwells)
+
+
+def simulated_best(scenario: model.CoreScenario) -> float:
+    """The best position per `model.best_stopping_position`, simulating all of them."""
+    positions = stopping_positions(scenario)
+    scores = [(*score(scenario, position), position) for position in positions]
+    shortest = min(longest for _, longest, _, _ in scores)
+    allowed = [s for s in scores if s[1] <= shortest + scenario.stopping_dwell_tolerance]
+    fewest = min(occupants for occupants, _, _, _ in allowed)
+    tied = [s for s in allowed if s[0] <= fewest + scenario.stopping_occupants_tolerance]
+    # `min` returns the first of any tied, the easternmost.
+    return min(tied, key=lambda s: (s[1], s[2]))[3]
+
+
+def test_search_finds_the_best_simulated_position() -> None:
+    """The search chooses the best of every position, per `simulated_best`."""
+    scenarios = [model.core_scenario(params) for params in model.scenarios()]
+    with ThreadPoolExecutor() as executor:
+        expected = list(executor.map(simulated_best, scenarios))
+        found = list(executor.map(_core.best_stopping_position, scenarios))
+    assert found == expected
+
+
+def test_too_many_vces_is_an_error() -> None:
+    """The core's arrays have a fixed size, so more VCEs than that are refused, not dropped."""
+    scenario = model.core_scenario(model.scenarios()[0])
+    scenario = dataclasses.replace(scenario, vce_capacities=[1.0] * 17)
+    with pytest.raises(ValueError, match="17 VCEs"):
+        _core.best_stopping_position(scenario)
