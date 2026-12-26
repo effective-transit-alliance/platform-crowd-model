@@ -82,6 +82,25 @@ impl Arriving {
         total
     }
 
+    /// Whether nobody's walking, so until more alight, queues only shrink.
+    pub fn all_queued(&self) -> bool {
+        self.walking == 0
+    }
+
+    /// `go_up` for `steps` at once, once `all_queued`.
+    pub fn go_up_for(&mut self, rules: &Rules, steps: i64) -> Pax {
+        let steps = steps.min(i64::from(Pax::MAX)) as Pax;
+        let mut total = 0;
+        for vce in 0..MAX_VCES {
+            let up = self.queues[vce].min(rules.capacities[vce].saturating_mul(steps));
+            self.queues[vce] -= up;
+            self.heading[vce] -= up;
+            total += up;
+        }
+        self.on_platform -= total;
+        total
+    }
+
     /// Passengers each VCE can take down this step:
     /// whatever capacity is left after those going up, unless they're too many to go against,
     /// or it's an escalator going up.

@@ -148,6 +148,19 @@ impl Rules {
         train as i64 * self.scenario.headway
     }
 
+    /// Steps each train takes to alight.
+    pub fn alighting_steps(&self) -> i64 {
+        let rate = self.door_rate * self.scenario.doors_per_train as Pax;
+        i64::from((self.arriving_per_train + rate - 1) / rate)
+    }
+
+    /// The shortest any train could dwell, with its departing passengers waiting at every door.
+    pub fn shortest_dwell(&self) -> i64 {
+        let boarding = (self.departing_per_train - PAX).max(0)
+            / (self.door_rate * self.scenario.doors_per_train as Pax);
+        self.alighting_steps() + 1 + i64::from(boarding)
+    }
+
     /// When the simulation starts: when the first departing passengers come down,
     /// or the first train arrives.
     pub fn start_time(&self) -> i64 {

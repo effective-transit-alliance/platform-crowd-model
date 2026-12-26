@@ -21,6 +21,8 @@ pub const MAX_WALK: usize = 512;
 pub struct Layout {
     /// Each door's time key to walk to each VCE.
     pub door_walks: Vec<PerVce<TimeKey>>,
+    /// Each VCE's time key to walk to from its nearest door.
+    pub nearest_door_walks: PerVce<TimeKey>,
     /// Each VCE's time key to walk to each car, from its nearest door.
     car_walks: PerVce<PerCar<TimeKey>>,
     /// Each car's maximum boarding rate each step.
@@ -60,8 +62,13 @@ impl Layout {
                 walks[car] = walk_key(key_seconds(nearest) as u32, car);
             }
         }
+        let nearest_door_walks = std::array::from_fn(|vce| {
+            let walks = door_walks.iter().map(|walks| walks[vce]);
+            walks.min().unwrap_or(NEVER_KEY)
+        });
         Self {
             door_walks,
+            nearest_door_walks,
             car_walks,
             board_rates,
         }

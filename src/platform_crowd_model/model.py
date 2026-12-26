@@ -1346,7 +1346,8 @@ def best_stopping_position(params: Params) -> Params:
     and if tied, where the longest and then the total dwell are shortest,
     of every position `STOPPING_POSITION_STEP` apart with the train on the platform,
     and if still tied, the easternmost.
-    It runs in `_core`, in Rust.
+    It runs in `_core`, in Rust, which only stops simulating a position early
+    once it can't be the best.
     """
     return dataclasses.replace(
         params, train_east_end=_core.best_stopping_position(core_scenario(params))

@@ -1,4 +1,4 @@
-"""Test the search for where trains stop."""
+"""Test the search for where trains stop, which skips most of the simulation `simulate` runs."""
 
 import dataclasses
 from concurrent.futures import ThreadPoolExecutor
@@ -41,7 +41,7 @@ def simulated_best(scenario: model.CoreScenario) -> float:
 
 
 def test_search_finds_the_best_simulated_position() -> None:
-    """The search chooses the best of every position, per `simulated_best`."""
+    """The search's shortcuts choose the same position as simulating every one in full."""
     scenarios = [model.core_scenario(params) for params in model.scenarios()]
     with ThreadPoolExecutor() as executor:
         expected = list(executor.map(simulated_best, scenarios))

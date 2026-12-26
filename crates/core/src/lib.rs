@@ -10,6 +10,7 @@
 //! - `layout` has how far each stopping position's doors and cars are from each VCE.
 //! - `arriving` and `departing` have what passengers do each step.
 //! - `simulate` runs every step of one stopping position, and reports everything about it.
+//! - `score` finds only what the search needs, much faster.
 //! - `search` finds the best stopping position.
 
 // Index loops keep each VCE's and car's parallel arrays in step.
@@ -20,6 +21,7 @@ mod departing;
 mod layout;
 mod rules;
 mod scenario;
+mod score;
 mod search;
 mod simulate;
 

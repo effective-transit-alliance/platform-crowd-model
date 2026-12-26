@@ -1,4 +1,7 @@
 //! The whole simulation of one stopping position, one step at a time, with everything it reports.
+//!
+//! `score` finds the dwells and most occupants alone much faster, from the same rules,
+//! and `tests/test_stopping_positions.py` checks that they agree.
 
 use pyo3::pyclass;
 

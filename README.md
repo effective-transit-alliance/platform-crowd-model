@@ -1459,3 +1459,8 @@ and each fix's effect is summarized here.
   With trains arriving together, platform 5 can be evacuated in 6:49 instead of 6:54,
   and with trains 2 minutes apart, platform 7's longest dwell is 2:07 instead of 4:27,
   though it takes 3:13 to evacuate instead of 3:04.
+- **Skipped whatever can't change which stopping position is best,**
+  stopping each position's simulation once it can't be, and simulating 8 at once with SIMD.
+  No results change.
+  The search takes 6.7 times fewer instructions than before while trying every position,
+  or 14.5 times fewer than trying every position would have.

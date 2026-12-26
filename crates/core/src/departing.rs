@@ -194,6 +194,14 @@ impl Departing {
         down
     }
 
+    /// Repeat the last step for up to `steps` more, with nobody else coming down.
+    /// Return how many steps it did, and how many of one train's come down.
+    pub fn repeat_alone(&mut self, steps: i64) -> (i64, Pax) {
+        let all_repeats = (self.upstairs * self.trains - 1).max(0) / self.last.capacity.max(1);
+        let steps = steps.min(i64::from(self.last.repeats.min(all_repeats)));
+        (steps, self.repeat(steps as Pax))
+    }
+
     /// Repeat the last step for `steps` more, and return how many of one train's come down.
     fn repeat(&mut self, steps: Pax) -> Pax {
         for car in 0..MAX_CARS {
