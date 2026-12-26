@@ -256,14 +256,17 @@ class Assumptions:
     From the ETA report.
     """
 
-    bidirectional_stair_flow_limit: Annotated[
-        float, Field(name="Bidirectional Stair Flow Limit", units="pax/min/ft")
-    ] = 10
+    counterflow_lane_width: Annotated[float, Field(name="Counterflow Lane Width", units="ft")] = (
+        30 / 12
+    )
     """
-    Nobody comes down while the upward flow exceeds this.
-    The ETA report says there's no bidirectional flow on stairs worse than LOS C,
-    i.e. above the LOS C/D boundary, 10 pax/min/ft.
-    Otherwise, both directions share `stair_capacity`.
+    Width of each stair kept for passengers coming down while any are,
+    or half of the stair's if that's narrower.
+    Those going up get the rest, and those coming down whatever they leave of it, too.
+    The TCQSM says "it is usually assumed that at least one pedestrian lane is fully occupied
+    by counter-flow, even if the volume is significantly less than the capacity of the lane",
+    in its platform clearance analysis, with a lane being 30 in. (p. 10-60, and p. 10-48):
+    https://onlinepubs.trb.org/onlinepubs/tcrp/tcrp_rpt_165ch-10.pdf#page=64
     """
 
     platform_los_min_space: tuple[tuple[str, float], ...] = (
@@ -338,6 +341,17 @@ def vce_capacity(vce: Vce, assumptions: Assumptions) -> float:
         )
         / SECONDS_PER_MINUTE
     )
+
+
+def counterflow_lane(vce: Vce, assumptions: Assumptions) -> float:
+    """
+    How much of `vce`'s capacity (pax/s) passengers coming down take while any are,
+    per `Assumptions.counterflow_lane_width`, or none for an escalator, which is one-way.
+    """
+    if vce.type == VceType.ESCALATOR:
+        return 0
+    lane_width = min(assumptions.counterflow_lane_width, vce.width / 2)
+    return stair_flow(assumptions.stair_capacity, lane_width)
 
 
 def platform_crowd_los(space_per_pax: float, assumptions: Assumptions) -> str:
@@ -1079,7 +1093,8 @@ class CoreScenario:
     usable_area: float
     vce_capacities: list[float]
     """Each VCE's capacity in one direction (pax/s)."""
-    bidirectional_limits: list[float]
+    counterflow_lanes: list[float]
+    """How much of it others coming down take while anyone is (pax/s)."""
     roles: list[Role]
     vce_west_ends: list[float]
     vce_east_ends: list[float]
@@ -1132,9 +1147,7 @@ def core_scenario(params: Params) -> CoreScenario:
         departing_pax_per_train=float(assumptions.departing_pax_per_train),
         usable_area=params.platform_area * assumptions.usable_platform_area_multiplier,
         vce_capacities=[vce_capacity(vce, assumptions) for vce in vces],
-        bidirectional_limits=[
-            stair_flow(assumptions.bidirectional_stair_flow_limit, vce.width) for vce in vces
-        ],
+        counterflow_lanes=[counterflow_lane(vce, assumptions) for vce in vces],
         roles=roles,
         vce_west_ends=[vce.west_end for vce in vces],
         vce_east_ends=[vce.east_end for vce in vces],

@@ -6,7 +6,7 @@
 //! - Once a train's departing passengers are all down, nobody else affects how it boards,
 //!   so it boards right away, which gives when it departs and the next arrives.
 //! - When trains arrive on a platform that's cleared, their passengers do the same
-//!   as the first's to do so did, so that's replayed.
+//!   as the first's to do so did, so that's replayed, unless anyone's coming down against them.
 //! - Once every train's departure is known and the last has arrived,
 //!   the platform only empties, so nothing's left to find.
 
@@ -63,7 +63,7 @@ struct Train {
 }
 
 /// What the arriving passengers do each step from when `trains` alight on an empty platform,
-/// until it's empty again.
+/// until it's empty again, with nobody coming down.
 struct Burst {
     trains: usize,
     /// How many go up each VCE, and which escalators go down, each step.
@@ -240,6 +240,7 @@ impl<'a> Scorer<'a> {
                 self.start_burst(starting, starting == trains);
             }
         }
+        self.arriving.counterflow = Departing::any_coming_down(&self.departing, self.time);
         if let Source::Replayed(_) = self.source {
             self.aboard -= alighting;
             self.arriving.on_platform += alighting;
@@ -263,6 +264,14 @@ impl<'a> Scorer<'a> {
         if !alone || self.arriving.on_platform > 0 {
             return;
         }
+        // When the next departing passengers come down against them.
+        let next_down = self
+            .departing
+            .iter()
+            .filter(|group| group.upstairs > 0)
+            .map(|group| group.release_time.max(self.time))
+            .min()
+            .unwrap_or(NEVER);
         // The next train to interrupt it, at the earliest.
         let next_arrival = self
             .trains
@@ -278,7 +287,7 @@ impl<'a> Scorer<'a> {
         if let Some(burst) = &self.burst
             && burst.trains == trains
         {
-            if next_arrival >= self.time + burst.steps.len() as i64 {
+            if next_arrival.min(next_down) >= self.time + burst.steps.len() as i64 {
                 self.source = Source::Replayed(0);
             }
         } else if (self.time + 1..NEVER).contains(&next_arrival) {
@@ -299,6 +308,11 @@ impl<'a> Scorer<'a> {
                 self.arriving.on_platform -= up;
                 self.replay_from(step + 1);
                 up
+            }
+            (Source::Recorded, _) if self.arriving.counterflow => {
+                self.burst = None;
+                self.source = Source::Simulated;
+                self.arriving.go_up(self.rules)
             }
             (Source::Recorded, Some(burst)) => {
                 let up = self.arriving.go_up(self.rules);
@@ -427,10 +441,7 @@ impl<'a> Scorer<'a> {
     fn skip_to_next(&mut self, next: i64) -> i64 {
         if self.aboard > 0
             || self.next_event == NEVER
-            || self
-                .departing
-                .iter()
-                .any(|group| group.coming_down(next - 1))
+            || Departing::any_coming_down(&self.departing, next - 1)
         {
             return next;
         }

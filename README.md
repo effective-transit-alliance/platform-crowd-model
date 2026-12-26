@@ -185,12 +185,17 @@ each using the passenger counts left by the one before.
    - The trains' passengers split each VCE's width
      in proportion to how many of each are still upstairs,
      and each train's share of a VCE carries the same share of its upward flow.
-   - Nobody comes down a VCE while its upward flow is worse than LOS C, 10 pax/min/ft.
+   - While anyone's coming down, they take a 30" lane of each stair, or half of a narrower one,
+     and those going up get the rest.
+     The TCQSM says "it is usually assumed that at least one pedestrian lane is fully occupied by counter-flow,
+     even if the volume is significantly less than the capacity of the lane"
+     ([p. 10-60](https://onlinepubs.trb.org/onlinepubs/tcrp/tcrp_rpt_165ch-10.pdf#page=64)),
+     and that a lane is 30" ([p. 10-48](https://onlinepubs.trb.org/onlinepubs/tcrp/tcrp_rpt_165ch-10.pdf#page=52)).
    - Each walks at 250 ft/min to the nearest of their train's cars,
      unless it's close to full, i.e. 90% of its 135 seats are boarded, waiting, or walking to it,
      in which case they go to the nearest car that isn't.
-   - Otherwise, both directions share LOS E capacity, 17 pax/min/ft,
-     so passengers come down with whatever their share of the upward flow leaves of that.
+   - Both directions share LOS E capacity, 17 pax/min/ft,
+     so passengers coming down also get whatever those going up leave of their part.
 4. **Boarding.**
    Departing passengers on the platform board a train
    once every arriving passenger has alighted from it,
@@ -352,6 +357,19 @@ or **unclear** (it could go either way).
   walk to the nearest car until it's close to full, at 90% of its seats,
   which isn't from any source.
 - **Optimistic:** The concourse upstairs never backs up, so the stairs always discharge.
+- **Optimistic:** Climbing or descending a VCE takes no time.
+  Passengers leave the platform when they get on one, and reach it when they start down,
+  though 16'9" at 48 ft/min, NFPA 130's vertical speed, takes 21 s.
+- **Optimistic:** Passengers in both directions don't slow each other down,
+  though the TCQSM suggests deducting up to 20% of a stair's capacity
+  when few go against the rest
+  ([p. 10-50](https://onlinepubs.trb.org/onlinepubs/tcrp/tcrp_rpt_165ch-10.pdf#page=54)).
+- **Unclear:** Stairs narrower than 5' give half their width to passengers coming down,
+  though that's narrower than the TCQSM's lanes.
+- **Optimistic:** Escalators reverse instantly, even with passengers still on them.
+- **Unclear:** Departing passengers choose VCEs by the room on them, not by which is nearest their car,
+  and all of those coming down one VCE walk to the same car,
+  so moving a stair, or the train, past the middle of a car can change a dwell by up to 14 s.
 
 ### Trains
 
@@ -360,6 +378,9 @@ or **unclear** (it could go either way).
 - **Pessimistic:** Every arriving passenger alights; nobody stays on a through train.
 - **Optimistic:** Passengers alight and board at 1 pax/s per single-door equivalent,
   starting the second after the train arrives, with no delay for the doors to open.
+- **Unclear:** The next train on a track arrives the second the last one departs, if it's late,
+  though signals and the interlocking need time in between.
+  Allowing for it would spread out arrivals, but delay trains more.
 - **Pessimistic:** Each train departs at the end of its dwell,
   once all of its departing passengers have boarded, so nobody misses a train.
 
@@ -368,6 +389,7 @@ or **unclear** (it could go either way).
 - **Optimistic:** Each train has 400 departing passengers, all waiting upstairs,
   who start coming down 2 minutes before it's scheduled, like when its track is announced.
   None arrive later, and the 2 minutes isn't from any source.
+- **Pessimistic:** They come down 2 minutes before their train is scheduled even if it's late.
 - **Pessimistic:** Departing passengers come downstairs as soon as they can,
   even before their train arrives, and wait for it on the platform, adding to the crowding.
 
@@ -391,6 +413,21 @@ The model is much simpler than a pedestrian microsimulation,
 like those typically used in detailed station planning,
 and several of its simplifications overstate platform capacity.
 
+### Open Questions
+
+These need a decision or better data:
+
+- **How do passengers get down against a full stair?**
+  With trains 2 minutes apart, this decides whether platforms 1, 2, 4, 6, and 11 meet NFPA 130's 4 minutes.
+  They don't with the TCQSM's lane for passengers coming down,
+  but did when nobody came down against more than LOS C, per the ETA report,
+  since trains then waited minutes for their last passengers, keeping the next ones from arriving.
+- **How long is platform 9?**
+  The model uses the Moynihan Station EA's 916', like the other platforms' lengths,
+  which ends it about 45' east of its westernmost escalator, `P9-S1`.
+  PCIP Phase 1's plan has it 134' longer (see [VCE Width Data](#vce-width-data)).
+- **How much time do trains need between them on the same track?**
+
 ### Comparison With the FRA's Pedestrian Simulation
 
 The FRA's [New York Penn Station Service Optimization Study, Phase I Report](https://railroads.dot.gov/elibrary/new-york-penn-station-service-optimization-study-phase-i-report-final-june-2026)
@@ -406,7 +443,7 @@ its baseline, i.e. today's VCEs,
 needed up to 7.9 minutes of passenger service time,
 the time for passengers to alight, cross the platform, and reach the VCEs
 ([Table 2, p. 4-43](https://railroads.dot.gov/sites/fra.dot.gov/files/2026-07/2026.07.13_Penn%20Station%20SOS_Phase%20I%20Report_FINAL.pdf#page=54)).
-This model clears platform 3's arriving passengers in 4:29,
+This model clears the last train's arriving passengers from platform 3 within 1:45 of its arrival,
 so it's likely substantially optimistic,
 though the two aren't exactly comparable:
 7.9 minutes is the worst case across all platforms and simulation runs.
@@ -1088,7 +1125,8 @@ Headways, time at capacity, and dwells are durations, and the rest are times aft
 - **Taper time:** the last second more arriving passengers are on the platform than fit in the stair queues.
 - **Clear time:** when the last arriving passenger leaves the platform.
 - **Boarded time:** when the last departing passenger boards.
-- **Time at capacity:** how long the upstairs rate is at LOS E capacity.
+- **Time at capacity:** how long the upstairs rate is at LOS E capacity,
+  of the part of the stairs not taken by passengers coming down.
 - **Max pax on platform** and **Max density:** the most crowded moment on the platform,
   with its LOS, graded by its space per passenger in sq ft.
 - **Max up rate:** the highest upstairs rate.
@@ -1111,9 +1149,9 @@ This table is generated by `uv run platform-crowd-model run --update-readme`:
 | Platform | Headway | VCE width | NFPA 130 evacuation | NFPA 130 to concourse | Arrivals | Dwell | Taper time | Clear time | Boarded time | Time at capacity | Max pax on platform | Max density (pax/m²) | Max up rate (pax/s) | NFPA 130 travel distance | Unused VCEs |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | A | 0:00 | 60' | 6:42 ✗ | 7:03 ✗ | 0:00, 0:00, 0:50, 0:50 | 0:50, 0:50, 0:50, 0:50 | 6:01 | 6:15 | 1:40 | 6:09 | 5832 | 3.68 (E) | 17.33 | 80'6" ✓ |  |
-| 1 | 0:00 | 35'4" | 6:41 ✗ | 7:02 ✗ | 0:00, 0:00, 4:38, 4:38 | 4:38, 4:38, 1:04, 1:04 | 8:45 | 9:00 | 5:42 | 8:30 | 3292 | 3.12 (D) | 9.32 | 193' ✓ |  |
-| 1T | 0:00 | 47'4" | 7:29 ✗ | 7:50 ✗ | 0:00, 0:00, 0:56, 0:56 | 0:56, 0:56, 0:56, 0:56 | 6:51 | 7:06 | 1:52 | 6:57 | 5069 | 3.70 (E) | 12.72 | 118' ✓ |  |
-| 2 | 0:00 | 35'7" | 6:42 ✗ | 7:03 ✗ | 0:00, 0:00, 3:59, 3:59 | 3:59, 3:59, 1:01, 1:01 | 7:39 | 7:53 | 5:00 | 7:38 | 3380 | 3.41 (D) | 10.42 | 192' ✓ |  |
+| 1 | 0:00 | 35'4" | 9:45 ✗ | 10:06 ✗ | 0:00, 0:00, 1:29, 1:29 | 1:29, 1:29, 0:50, 0:50 | 9:07 | 9:21 | 2:19 | 9:15 | 4882 | 4.63 (E) | 9.32 | 193' ✓ |  |
+| 1T | 0:00 | 47'4" | 7:32 ✗ | 7:53 ✗ | 0:00, 0:00, 0:56, 0:56 | 0:56, 0:56, 0:56, 0:56 | 6:54 | 7:09 | 1:52 | 7:05 | 5108 | 3.73 (E) | 12.72 | 118' ✓ |  |
+| 2 | 0:00 | 35'7" | 9:20 ✗ | 9:41 ✗ | 0:00, 0:00, 1:14, 1:14 | 1:14, 1:14, 0:52, 0:52 | 7:58 | 8:11 | 2:06 | 8:05 | 4791 | 4.83 (E) | 10.42 | 192' ✓ |  |
 | 2T | 0:00 | 47'7" | 7:12 ✗ | 7:33 ✗ | 0:00, 0:00, 1:00, 1:00 | 1:00, 1:00, 1:00, 1:00 | 6:21 | 6:35 | 2:00 | 6:07 | 4955 | 3.72 (E) | 13.82 | 143' ✓ |  |
 | 3 | 0:00 | 49'1" | 6:51 ✗ | 7:12 ✗ | 0:00, 0:00, 1:05, 1:05 | 1:05, 1:05, 1:05, 1:05 | 6:10 | 6:24 | 2:10 | 6:19 | 4811 | 3.79 (E) | 14.08 | 101'6" ✓ |  |
 | 3T | 0:00 | 64'5" | 4:53 ✗ | 5:14 ✓ | 0:00, 0:00, 1:03, 1:03 | 1:03, 1:03, 1:03, 1:03 | 4:36 | 4:50 | 2:06 | 4:44 | 4394 | 2.50 (D) | 18.68 | 258' ✓ |  |
@@ -1131,31 +1169,31 @@ This table is generated by `uv run platform-crowd-model run --update-readme`:
 | 9T | 0:00 | 62'4" | 2:59 ✓ | 3:20 ✓ | 0:00, 0:59, 1:58, 2:57 | 0:59, 0:59, 0:59, 0:59 | 5:06 | 5:21 | 3:56 | 4:56 | 2444 | 1.80 (D) | 17.11 | 106' ✓ |  |
 | 10 | 0:00 | 89'11" | 4:05 ✗ | 4:26 ✓ | 0:00, 0:00, 0:55, 0:55 | 0:55, 0:55, 0:55, 0:55 | 4:09 | 4:24 | 1:50 | 3:58 | 5118 | 2.10 (D) | 24.81 | 122' ✓ |  |
 | 10T | 0:00 | 95'11" | 3:48 ✓ | 4:09 ✓ | 0:00, 0:00, 0:53, 0:53 | 0:53, 0:53, 0:53, 0:53 | 3:52 | 4:08 | 1:46 | 3:32 | 5041 | 1.81 (D) | 26.51 | 122' ✓ |  |
-| 11 | 0:00 | 44'11" | 6:38 ✗ | 6:59 ✗ | 0:00, 0:00, 4:24, 4:24 | 4:24, 4:24, 0:48, 0:48 | 8:20 | 8:35 | 5:12 | 7:58 | 4248 | 3.82 (E) | 13.01 | 127'6" ✓ |  |
+| 11 | 0:00 | 44'11" | 9:42 ✗ | 10:03 ✗ | 0:00, 0:00, 0:48, 0:48 | 0:48, 0:48, 0:48, 0:48 | 8:17 | 8:32 | 1:36 | 8:21 | 6389 | 5.74 (F) | 13.01 | 127'6" ✓ |  |
 | 11T | 0:00 | 56'11" | 7:02 ✗ | 7:23 ✗ | 0:00, 0:00, 0:55, 0:55 | 0:55, 0:55, 0:55, 0:55 | 6:21 | 6:36 | 1:50 | 6:29 | 5825 | 5.13 (E) | 16.41 | 90' ✓ |  |
-| A | 2:00 | 60' | 2:08 ✓ | 2:29 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:50, 1:05, 1:05, 1:05 | 7:21 | 7:36 | 7:05 | 5:48 | 1530 | 0.97 (B) | 17.33 | 80'6" ✓ |  |
-| 1 | 2:00 | 35'4" | 3:14 ✓ | 3:35 ✓ | 0:00, 2:00, 4:00, 8:03 | 1:04, 6:03, 3:52, 1:05 | 10:01 | 10:15 | 9:08 | 8:15 | 1361 | 1.29 (C) | 9.32 | 193' ✓ |  |
-| 1T | 2:00 | 47'4" | 2:38 ✓ | 2:59 ✓ | 0:00, 2:00, 4:00, 7:21 | 0:56, 5:21, 3:08, 1:05 | 8:58 | 9:14 | 8:26 | 4:32 | 1480 | 1.08 (C) | 12.72 | 118' ✓ |  |
-| 2 | 2:00 | 35'7" | 2:57 ✓ | 3:18 ✓ | 0:00, 2:00, 4:00, 7:15 | 0:59, 5:15, 3:14, 1:05 | 9:00 | 9:13 | 8:20 | 6:40 | 1325 | 1.34 (C) | 10.42 | 192' ✓ |  |
-| 2T | 2:00 | 47'7" | 2:21 ✓ | 2:42 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:52, 1:05, 1:05, 1:05 | 7:27 | 7:42 | 7:05 | 5:20 | 1396 | 1.05 (B) | 13.82 | 143' ✓ |  |
-| 3 | 2:00 | 49'1" | 2:17 ✓ | 2:38 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:54, 1:05, 1:05, 1:05 | 7:23 | 7:38 | 7:05 | 5:44 | 1343 | 1.06 (B) | 14.08 | 101'6" ✓ |  |
-| 3T | 2:00 | 64'5" | 1:43 ✓ | 2:26 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:56, 1:01, 1:01, 1:01 | 7:01 | 7:15 | 7:01 | 2:36 | 1231 | 0.70 (A) | 18.68 | 258' ✓ |  |
-| 4 | 2:00 | 46' | 2:49 ✓ | 3:10 ✓ | 0:00, 2:00, 4:00, 6:58 | 0:55, 4:58, 2:58, 1:05 | 8:46 | 9:00 | 8:03 | 7:07 | 1626 | 1.04 (B) | 13.49 | 184' ✓ |  |
-| 4T | 2:00 | 58' | 2:12 ✓ | 2:33 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:52, 1:05, 1:05, 1:05 | 7:24 | 7:40 | 7:05 | 4:00 | 1536 | 0.95 (B) | 16.89 | 184' ✓ |  |
-| 5 | 2:00 | 57'3" | 2:14 ✓ | 2:35 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:55, 1:05, 1:05, 1:05 | 7:24 | 7:38 | 7:05 | 2:00 | 1567 | 0.81 (A) | 17.57 | 230' ✓ |  |
-| 5T | 2:00 | 72'7" | 1:45 ✓ | 2:13 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:58, 1:05, 1:05, 1:05 | 7:05 | 7:19 | 7:05 | 0:00 | 1456 | 0.73 (A) | 21.20 | 230' ✓ | P5-S1 |
-| 6 | 2:00 | 43'10" | 2:58 ✓ | 3:19 ✓ | 0:00, 2:00, 4:00, 7:12 | 0:55, 5:12, 3:07, 0:59 | 9:04 | 9:24 | 8:11 | 5:12 | 1678 | 0.94 (B) | 13.60 | 200' ✓ |  |
-| 6T | 2:00 | 55'10" | 2:18 ✓ | 2:39 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:51, 1:05, 1:05, 1:05 | 7:26 | 7:44 | 7:05 | 3:00 | 1574 | 0.86 (B) | 17.00 | 200' ✓ |  |
-| 7 | 2:00 | 50'3" | 3:13 ✓ | 3:34 ✓ | 0:00, 2:00, 4:00, 6:00 | 1:05, 1:40, 1:51, 2:07 | 8:29 | 8:50 | 8:07 | 0:34 | 2195 | 1.15 (C) | 14.69 | 248' ✓ |  |
-| 7T | 2:00 | 59'7" | 2:09 ✓ | 2:30 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:50, 1:05, 1:05, 1:05 | 7:22 | 7:38 | 7:05 | 3:24 | 1554 | 0.78 (A) | 17.59 | 248' ✓ |  |
-| 8 | 2:00 | 49'3" | 2:39 ✓ | 3:00 ✓ | 0:00, 2:00, 4:00, 6:39 | 0:54, 4:39, 2:39, 0:59 | 8:21 | 8:34 | 7:38 | 5:48 | 1624 | 1.13 (C) | 14.45 | 202' ✓ |  |
-| 8T | 2:00 | 58'7" | 2:11 ✓ | 2:32 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:51, 1:05, 1:05, 1:05 | 7:21 | 7:37 | 7:05 | 5:28 | 1505 | 1.01 (B) | 17.35 | 125' ✓ |  |
-| 9 | 2:00 | 50'4" | 2:14 ✓ | 2:35 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:57, 1:05, 1:05, 1:05 | 7:28 | 7:44 | 7:05 | 5:16 | 1426 | 1.07 (B) | 13.71 | 107'6" ✓ |  |
-| 9T | 2:00 | 62'4" | 1:47 ✓ | 2:08 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:59, 1:05, 1:05, 1:05 | 7:11 | 7:35 | 7:05 | 1:24 | 1391 | 1.02 (B) | 17.11 | 106' ✓ |  |
-| 10 | 2:00 | 89'11" | 1:25 ✓ | 1:46 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:55, 1:05, 1:05, 1:05 | 6:58 | 7:38 | 7:05 | 0:00 | 1394 | 0.57 (A) | 24.61 | 122' ✓ |  |
-| 10T | 2:00 | 95'11" | 1:19 ✓ | 1:40 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:53, 1:00, 1:00, 1:00 | 6:56 | 7:38 | 7:00 | 0:00 | 1411 | 0.51 (A) | 26.28 | 122' ✓ |  |
-| 11 | 2:00 | 44'11" | 2:53 ✓ | 3:14 ✓ | 0:00, 2:00, 4:00, 7:57 | 0:48, 5:57, 3:57, 0:48 | 9:49 | 10:04 | 8:45 | 7:13 | 1616 | 1.45 (C) | 13.01 | 127'6" ✓ |  |
-| 11T | 2:00 | 56'11" | 2:40 ✓ | 3:01 ✓ | 0:00, 2:00, 4:00, 6:17 | 0:55, 4:17, 2:19, 1:40 | 7:43 | 7:59 | 7:57 | 5:16 | 1503 | 1.32 (C) | 16.41 | 90' ✓ |  |
+| A | 2:00 | 60' | 2:23 ✓ | 2:44 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:50, 1:01, 1:02, 1:02 | 7:35 | 7:50 | 7:02 | 6:05 | 2073 | 1.31 (C) | 17.33 | 80'6" ✓ |  |
+| 1 | 2:00 | 35'4" | 5:19 ✗ | 5:40 ✓ | 0:00, 2:00, 4:00, 6:00 | 1:04, 1:00, 1:01, 1:01 | 10:07 | 10:25 | 7:01 | 10:16 | 2515 | 2.39 (D) | 9.32 | 193' ✓ |  |
+| 1T | 2:00 | 47'4" | 3:01 ✓ | 3:22 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:56, 0:55, 0:55, 0:55 | 8:09 | 8:24 | 6:55 | 7:50 | 2061 | 1.50 (C) | 12.72 | 118' ✓ |  |
+| 2 | 2:00 | 35'7" | 4:21 ✗ | 4:42 ✓ | 0:00, 2:00, 4:00, 6:00 | 1:01, 1:05, 1:05, 1:05 | 8:59 | 9:12 | 7:05 | 8:53 | 2060 | 2.08 (D) | 10.42 | 192' ✓ |  |
+| 2T | 2:00 | 47'7" | 2:38 ✓ | 2:59 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:54, 0:57, 0:57, 0:57 | 7:42 | 7:57 | 6:57 | 6:07 | 1865 | 1.40 (C) | 13.82 | 143' ✓ |  |
+| 3 | 2:00 | 49'1" | 2:24 ✓ | 2:45 ✓ | 0:00, 2:00, 4:00, 6:00 | 1:01, 1:05, 1:05, 1:05 | 7:30 | 7:45 | 7:05 | 6:37 | 1676 | 1.32 (C) | 14.08 | 101'6" ✓ |  |
+| 3T | 2:00 | 64'5" | 1:43 ✓ | 2:26 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:51, 0:55, 0:55, 0:55 | 7:00 | 7:15 | 6:55 | 3:54 | 1554 | 0.89 (B) | 18.68 | 258' ✓ |  |
+| 4 | 2:00 | 46' | 4:03 ✗ | 4:24 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:57, 1:04, 1:04, 1:05 | 8:54 | 9:07 | 7:05 | 8:48 | 2459 | 1.57 (D) | 13.49 | 184' ✓ |  |
+| 4T | 2:00 | 58' | 2:21 ✓ | 2:42 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:53, 0:57, 0:57, 0:58 | 7:33 | 7:47 | 6:58 | 5:57 | 1964 | 1.22 (C) | 16.89 | 184' ✓ |  |
+| 5 | 2:00 | 57'3" | 2:15 ✓ | 2:36 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:55, 1:05, 1:05, 1:05 | 7:25 | 7:48 | 7:05 | 2:22 | 1805 | 0.94 (B) | 17.57 | 230' ✓ |  |
+| 5T | 2:00 | 72'7" | 1:45 ✓ | 2:13 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:58, 1:05, 1:05, 1:05 | 7:05 | 7:19 | 7:05 | 0:00 | 1746 | 0.87 (B) | 21.53 | 230' ✓ |  |
+| 6 | 2:00 | 43'10" | 4:06 ✗ | 4:27 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:55, 1:05, 1:05, 1:05 | 8:45 | 9:01 | 7:05 | 7:36 | 2350 | 1.32 (C) | 13.60 | 200' ✓ |  |
+| 6T | 2:00 | 55'10" | 2:22 ✓ | 2:43 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:51, 1:05, 1:05, 1:05 | 7:30 | 7:53 | 7:05 | 3:21 | 1858 | 1.01 (B) | 17.00 | 200' ✓ |  |
+| 7 | 2:00 | 50'3" | 3:15 ✓ | 3:36 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:56, 1:05, 1:05, 1:05 | 8:17 | 8:39 | 7:05 | 5:35 | 2239 | 1.17 (C) | 14.69 | 248' ✓ |  |
+| 7T | 2:00 | 59'7" | 2:12 ✓ | 2:33 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:50, 0:54, 0:54, 0:54 | 7:24 | 7:39 | 6:54 | 5:19 | 1866 | 0.94 (B) | 17.59 | 248' ✓ |  |
+| 8 | 2:00 | 49'3" | 3:20 ✓ | 3:41 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:54, 1:04, 1:05, 1:04 | 8:18 | 8:32 | 7:04 | 8:11 | 2185 | 1.52 (C) | 14.45 | 202' ✓ |  |
+| 8T | 2:00 | 58'7" | 2:13 ✓ | 2:34 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:51, 0:56, 0:56, 0:57 | 7:22 | 7:38 | 6:57 | 6:05 | 1787 | 1.19 (C) | 17.35 | 125' ✓ |  |
+| 9 | 2:00 | 50'4" | 2:30 ✓ | 2:51 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:58, 1:00, 1:00, 1:01 | 7:43 | 7:58 | 7:01 | 6:51 | 1948 | 1.46 (C) | 13.71 | 107'6" ✓ |  |
+| 9T | 2:00 | 62'4" | 1:52 ✓ | 2:12 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:59, 1:05, 1:05, 1:05 | 7:11 | 7:29 | 7:05 | 4:25 | 1824 | 1.34 (C) | 17.11 | 106' ✓ |  |
+| 10 | 2:00 | 89'11" | 1:25 ✓ | 1:46 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:55, 0:55, 0:55, 0:55 | 6:58 | 7:38 | 6:55 | 0:00 | 1812 | 0.74 (A) | 24.61 | 122' ✓ |  |
+| 10T | 2:00 | 95'11" | 1:20 ✓ | 1:41 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:53, 0:52, 0:52, 0:52 | 6:56 | 7:38 | 6:52 | 0:00 | 1829 | 0.66 (A) | 26.28 | 122' ✓ |  |
+| 11 | 2:00 | 44'11" | 4:49 ✗ | 5:10 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:48, 0:48, 0:47, 0:47 | 9:36 | 9:50 | 6:47 | 9:37 | 2947 | 2.65 (D) | 13.01 | 127'6" ✓ |  |
+| 11T | 2:00 | 56'11" | 2:32 ✓ | 2:53 ✓ | 0:00, 2:00, 4:00, 6:00 | 0:55, 0:55, 0:55, 0:54 | 7:42 | 7:57 | 6:54 | 6:57 | 2179 | 1.92 (D) | 16.41 | 90' ✓ |  |
 | A | 5:00 | 60' | 2:07 ✓ | 2:28 ✓ | 0:00, 5:00, 10:00, 15:00 | 0:50, 0:50, 0:50, 0:50 | 16:21 | 16:36 | 15:50 | 5:48 | 1457 | 0.92 (B) | 17.33 | 80'6" ✓ |  |
 | 1 | 5:00 | 35'4" | 3:02 ✓ | 3:23 ✓ | 0:00, 5:00, 10:00, 15:00 | 0:50, 0:50, 0:50, 0:50 | 16:58 | 17:12 | 15:50 | 7:44 | 1312 | 1.24 (C) | 9.32 | 193' ✓ |  |
 | 1T | 5:00 | 47'4" | 2:23 ✓ | 2:44 ✓ | 0:00, 5:00, 10:00, 15:00 | 0:48, 0:48, 0:48, 0:48 | 16:34 | 16:50 | 15:48 | 6:12 | 1345 | 0.98 (B) | 12.72 | 118' ✓ |  |
@@ -1464,3 +1502,12 @@ and each fix's effect is summarized here.
   No results change.
   The search takes 6.7 times fewer instructions than before while trying every position,
   or 14.5 times fewer than trying every position would have.
+- **Kept a lane of each stair for passengers coming down,** per the TCQSM,
+  instead of letting nobody down while the upward flow is worse than LOS C.
+  A train a few passengers short when the next one's arriving passengers filled the stairs
+  waited minutes for them, so changing stairs' capacities by 0.01% could change a dwell by 3:47.
+  Now it changes dwells by at most 2 s.
+  With trains 2 minutes apart, no dwell is over 1:05, instead of up to 6:03, so every train arrives on time,
+  but with more passengers on the platforms at once,
+  platforms 1, 2, 4, 6, and 11 no longer meet NFPA 130's 4 minutes.
+  With trains 5 minutes apart, nothing changes.

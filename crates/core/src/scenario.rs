@@ -44,7 +44,8 @@ pub struct Scenario {
     pub usable_area: f64,
     /// Each VCE's capacity in one direction (pax/s).
     pub vce_capacities: Vec<f64>,
-    pub bidirectional_limits: Vec<f64>,
+    /// How much of it others coming down take while anyone is (pax/s).
+    pub counterflow_lanes: Vec<f64>,
     pub roles: Vec<Role>,
     pub vce_west_ends: Vec<f64>,
     pub vce_east_ends: Vec<f64>,
