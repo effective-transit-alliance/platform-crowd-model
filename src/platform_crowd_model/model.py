@@ -392,7 +392,7 @@ class Field:
         if typing.get_origin(annotated_type) is not Annotated:
             return None
         (self,) = cast(type[Annotated[Any, Any]], annotated_type).__metadata__
-        assert type(self) is cls, f"{type(self)} supposed to be f{cls}"
+        assert type(self) is cls, f"{type(self)} supposed to be {cls}"
         return self
 
 
@@ -1559,7 +1559,7 @@ def run_model(params: Params, charts: bool) -> str:
             / (
                 f"{params.filename_prefix}"
                 f"_{params.arriving_pax_per_train}"
-                f"_{params.arriving_pax_per_train}"
+                f"_{params.assumptions.departing_pax_per_train}"
                 f"_{round(headway.total_seconds())}s"
             ),
         )
