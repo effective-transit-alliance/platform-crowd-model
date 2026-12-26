@@ -49,6 +49,21 @@ def test_search_finds_the_best_simulated_position() -> None:
     assert found == expected
 
 
+def test_unfinished_is_an_error() -> None:
+    """The search gives up on trains that can never depart, instead of simulating them forever."""
+    params = model.scenarios()[0]
+    never = dataclasses.replace(model.core_scenario(params), roles=["up" for _ in params.vces])
+    position = _core.best_stopping_position(never)
+    assert not _core.simulate_core(never, position, record_time_series=False).finished
+
+
+def test_too_long_a_walk_is_an_error() -> None:
+    """Walks longer than the core's arrays hold are refused, not cut short."""
+    scenario = dataclasses.replace(model.core_scenario(model.scenarios()[0]), walking_speed=0.5)
+    with pytest.raises(ValueError, match="walk"):
+        _core.best_stopping_position(scenario)
+
+
 def test_too_many_vces_is_an_error() -> None:
     """The core's arrays have a fixed size, so more VCEs than that are refused, not dropped."""
     scenario = model.core_scenario(model.scenarios()[0])

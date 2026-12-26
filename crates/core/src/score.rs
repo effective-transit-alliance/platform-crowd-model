@@ -33,6 +33,15 @@ pub struct Score {
     pub occupants: Pax,
 }
 
+impl Score {
+    /// Worse than any other, for trains that never depart, as `simulate` gives up on them.
+    const UNFINISHED: Self = Self {
+        longest: i64::MAX,
+        total: i64::MAX,
+        occupants: Pax::MAX / 2,
+    };
+}
+
 /// One train, as far as the score needs.
 struct Train {
     /// When it arrives, or `NEVER` until that's known, and the same for when it departs.
@@ -79,6 +88,8 @@ pub struct Scorer<'a> {
     departing: Vec<Departing>,
     trains: Vec<Train>,
     time: i64,
+    /// When to give up, like `simulate`.
+    deadline: i64,
     /// Passengers alighting, who have to choose a VCE before the step continues.
     pub alighting: Pax,
     /// Arriving passengers aboard trains that count as alighting.
@@ -127,6 +138,7 @@ impl<'a> Scorer<'a> {
             departing,
             trains,
             time,
+            deadline: time + rules.scenario.max_steps,
             alighting: 0,
             aboard: 0,
             occupants: 0,
@@ -146,6 +158,9 @@ impl<'a> Scorer<'a> {
             self.finish_step();
         }
         while !self.done() {
+            if self.time >= self.deadline {
+                return Some(Score::UNFINISHED);
+            }
             if self.time >= self.next_event {
                 self.arrive();
             }

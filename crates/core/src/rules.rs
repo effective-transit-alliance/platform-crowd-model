@@ -1,5 +1,6 @@
 //! What a scenario fixes for every stopping position, in the units the simulation counts in.
 
+use crate::layout::MAX_WALK;
 use crate::scenario::Role;
 use crate::scenario::Scenario;
 
@@ -49,6 +50,13 @@ pub fn key_seconds(key: TimeKey) -> usize {
 pub fn key_index(key: TimeKey) -> usize {
     key as usize % MAX_VCES
 }
+
+/// The longest wait (s) for a VCE that's sure to be sooner than `NEVER_KEY`.
+const MAX_WAIT: f64 = 100_000.0;
+
+/// The most different times departing passengers can be released at,
+/// a bit for each in `Departing::sharing`.
+const MAX_RELEASES: usize = u64::BITS as usize;
 
 /// Later than any other time, for what nobody can use.
 pub const NEVER_KEY: TimeKey = 1 << 31;
@@ -105,6 +113,29 @@ impl Rules {
             * (scenario.arriving_pax_per_train + scenario.departing_pax_per_train);
         if everyone > to_f64(Pax::MAX) {
             return Err(format!("{everyone} passengers are more than `Pax` holds"));
+        }
+        let slowest = scenario.vce_capacities.iter().copied();
+        let slowest = slowest.fold(f64::INFINITY, f64::min);
+        if slowest <= 0.0 || everyone / slowest > MAX_WAIT {
+            return Err(format!("a VCE's capacity, {slowest} pax/s, is too low"));
+        }
+        if pax(scenario.door_flow_rate) <= 0 || scenario.doors_per_train == 0 {
+            return Err("nobody can get through the doors".to_string());
+        }
+        let mut releases = scenario.release_times.clone();
+        releases.sort_unstable();
+        releases.dedup();
+        if releases.len() > MAX_RELEASES {
+            return Err(format!(
+                "{} release times are more than `MAX_RELEASES`, {MAX_RELEASES}",
+                releases.len()
+            ));
+        }
+        let longest_walk = scenario.longest_walk() / scenario.walking_speed;
+        if longest_walk.round_ties_even() >= MAX_WALK as f64 {
+            return Err(format!(
+                "a {longest_walk:.0} s walk isn't less than `MAX_WALK`, {MAX_WALK}"
+            ));
         }
         let per_vce = |value: &dyn Fn(usize) -> i32| -> PerVce<i32> {
             std::array::from_fn(|vce| if vce < vces { value(vce) } else { 0 })

@@ -11,7 +11,7 @@ use crate::rules::key_seconds;
 use crate::rules::walk_key;
 use crate::scenario::Scenario;
 
-/// Steps ahead that walks can end, a power of 2, so `Arriving` can wrap with a mask.
+/// Steps ahead that walks can end, which `Rules::new` checks, a power of 2, so `Arriving` can wrap with a mask.
 /// At 250 ft/min, it's over 2,000', twice the longest platform.
 pub const MAX_WALK: usize = 512;
 
@@ -47,7 +47,7 @@ impl Layout {
                         .max(position - east_ends[vce])
                         .max(0.0);
                     let seconds = (distance / scenario.walking_speed).round_ties_even();
-                    walk_key(seconds.min((MAX_WALK - 1) as f64) as i32 as u32, vce)
+                    walk_key(seconds as i32 as u32, vce)
                 })
             })
             .collect();
@@ -103,6 +103,15 @@ impl Layout {
 }
 
 impl Scenario {
+    /// Farther (ft) than anyone could walk between a door and a VCE, wherever the trains stop.
+    pub fn longest_walk(&self) -> f64 {
+        let length = self.platform_length.max(self.train_length);
+        let west_ends = self.vce_west_ends.iter().copied();
+        let east_ends = self.vce_east_ends.iter().copied();
+        let west_end = west_ends.fold(self.platform_east_end - length, f64::min);
+        east_ends.fold(self.platform_east_end, f64::max) - west_end
+    }
+
     /// Every stopping position with the train on the platform, from its east end west,
     /// letting a train longer than the platform overhang its west end.
     pub fn stopping_positions(&self) -> Vec<f64> {

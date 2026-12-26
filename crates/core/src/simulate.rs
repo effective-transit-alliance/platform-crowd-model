@@ -201,7 +201,9 @@ pub fn simulate(rules: &Rules, train_east_end: f64, record: bool) -> CoreResult 
             summary.taper_time = Some(time);
         }
         if summary.clear_time.is_none()
-            && trains.iter().all(|train| train.arrived_before(time))
+            && trains
+                .iter()
+                .all(|train| train.arrived_before(time) && train.remaining == 0)
             && arriving.on_platform < PAX
         {
             summary.clear_time = Some(time);
