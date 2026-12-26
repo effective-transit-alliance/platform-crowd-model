@@ -1231,28 +1231,55 @@ def simulate(
     if not record_time_series:
         return time_series, summary
     assumptions = params.assumptions
-    for step, time in enumerate(result.times):
-        vce_up_rates = [up_rate for _queue, up_rate in result.vces[step]]
+    # Each of `result`'s columns is converted from Rust every time it's read, so read each once.
+    vces = result.vces
+    for (
+        time,
+        arriving,
+        off_rate,
+        on_rate,
+        down_rate,
+        departing_pax,
+        total_pax,
+        space_per_pax,
+        up_rate,
+        net_rate,
+        vce_values,
+    ) in zip(
+        result.times,
+        result.arriving_pax_waiting_on_platform,
+        result.off_rate,
+        result.on_rate,
+        result.down_rate,
+        result.departing_pax_on_platform,
+        result.total_pax_on_platform,
+        result.platform_crowding,
+        result.up_rate,
+        result.net_pax_flow_rate,
+        vces,
+        strict=True,
+    ):
+        vce_up_rates = [vce_up_rate for _queue, vce_up_rate in vce_values]
         time_series.instants.append(
             Instant(
                 time=time * TIME_STEP,
-                arriving_pax_waiting_on_platform=result.arriving_pax_waiting_on_platform[step],
-                off_rate=result.off_rate[step],
-                on_rate=result.on_rate[step],
-                down_rate=result.down_rate[step],
-                departing_pax_on_platform=result.departing_pax_on_platform[step],
-                total_pax_on_platform=result.total_pax_on_platform[step],
-                platform_crowding=result.platform_crowding[step],
-                up_rate=result.up_rate[step],
-                net_pax_flow_rate=result.net_pax_flow_rate[step],
-                platform_crowd_los=platform_crowd_los(result.platform_crowding[step], assumptions),
+                arriving_pax_waiting_on_platform=arriving,
+                off_rate=off_rate,
+                on_rate=on_rate,
+                down_rate=down_rate,
+                departing_pax_on_platform=departing_pax,
+                total_pax_on_platform=total_pax,
+                platform_crowding=space_per_pax,
+                up_rate=up_rate,
+                net_pax_flow_rate=net_rate,
+                platform_crowd_los=platform_crowd_los(space_per_pax, assumptions),
                 egress_los=worst_egress_los(params.vces, vce_up_rates, assumptions),
             )
         )
     time_series.trains = [
         [list(values) for values in train_values] for train_values in result.train_values
     ]
-    time_series.vces = [[list(values) for values in vce_values] for vce_values in result.vces]
+    time_series.vces = [[list(values) for values in vce_values] for vce_values in vces]
     return time_series, summary
 
 
