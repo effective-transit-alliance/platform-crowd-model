@@ -146,7 +146,12 @@ impl<'a> Scorer<'a> {
             source: Source::Simulated,
             burst: None,
             next_event: time,
-            next_departure: NEVER,
+            // With nobody to come down, trains depart once they've alighted.
+            next_departure: if rules.departing_per_train < PAX {
+                time
+            } else {
+                NEVER
+            },
         }
     }
 
@@ -338,8 +343,10 @@ impl<'a> Scorer<'a> {
             let (rules, layout) = (self.rules, self.layout);
             let mut down = group.come_down(rules, layout, time, &capacities, all_upstairs, sharing);
             if idle && sharing.is_power_of_two() {
-                // Until anything else happens, everyone keeps coming down the same way.
-                let (steps, more) = group.repeat_alone(self.next_event - next);
+                // Until anything else happens, everyone keeps coming down the same way,
+                // but stop before a train departs, since the most occupants could be just before.
+                let until = self.next_event.min(self.next_departure).max(next);
+                let (steps, more) = group.repeat_alone(until - next);
                 next += steps;
                 down += more;
             }
@@ -360,7 +367,7 @@ impl<'a> Scorer<'a> {
         for index in 0..self.trains.len() {
             let train = &mut self.trains[index];
             let group = &self.departing[train.group];
-            if train.arrival == NEVER || group.release_time > time || group.upstairs >= PAX {
+            if train.arrival == NEVER || group.upstairs >= PAX {
                 continue;
             }
             let start = train.arrival + self.rules.alighting_steps() + 1;

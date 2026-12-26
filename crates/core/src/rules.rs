@@ -185,8 +185,12 @@ impl Rules {
         i64::from((self.arriving_per_train + rate - 1) / rate)
     }
 
-    /// The shortest any train could dwell, with its departing passengers waiting at every door.
+    /// The shortest any train could dwell,
+    /// with nobody boarding, or with its departing passengers waiting at every door.
     pub fn shortest_dwell(&self) -> i64 {
+        if self.departing_per_train < PAX {
+            return self.alighting_steps();
+        }
         let boarding = (self.departing_per_train - PAX).max(0)
             / (self.door_rate * self.scenario.doors_per_train as Pax);
         self.alighting_steps() + 1 + i64::from(boarding)

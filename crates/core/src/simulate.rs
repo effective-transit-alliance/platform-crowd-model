@@ -230,7 +230,7 @@ pub fn simulate(rules: &Rules, train_east_end: f64, record: bool) -> CoreResult 
             else {
                 continue;
             };
-            if time > arrival && remaining < PAX && boarding.done() {
+            if time > arrival && remaining == 0 && boarding.done() {
                 trains[train].dwell = Some(time - arrival);
                 // The next train on its track arrives once it's scheduled and this one departs.
                 if let Some(next) = trains.get_mut(train + scenario.tracks) {

@@ -49,6 +49,29 @@ def test_search_finds_the_best_simulated_position() -> None:
     assert found == expected
 
 
+@pytest.mark.parametrize("departing_pax", [0, 1200, 3000])
+@pytest.mark.parametrize("cars", [2, 4, 12])
+def test_search_with_other_trains(departing_pax: int, cars: int) -> None:
+    """
+    The search's shortcuts work with nobody or very many departing, not only our scenarios.
+    Each of these once missed the most occupants, never finished, or found no train departing.
+    """
+
+    def check(params: model.Params) -> None:
+        assumptions = dataclasses.replace(
+            params.assumptions, departing_pax_per_train=departing_pax, max_train_cars=cars
+        )
+        scenario = dataclasses.replace(
+            model.core_scenario(dataclasses.replace(params, assumptions=assumptions)),
+            stopping_position_step=25,
+        )
+        found = score(scenario, _core.best_stopping_position(scenario))
+        assert found == score(scenario, simulated_best(scenario))
+
+    with ThreadPoolExecutor() as executor:
+        list(executor.map(check, model.scenarios()))
+
+
 def test_unfinished_is_an_error() -> None:
     """The search gives up on trains that can never depart, instead of simulating them forever."""
     params = model.scenarios()[0]

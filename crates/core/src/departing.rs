@@ -171,7 +171,7 @@ impl Departing {
         if self.upstairs == 0 {
             self.stop(time + 1);
         }
-        let repeats = if filled || down == 0 {
+        let repeats = if filled || down == 0 || self.upstairs == 0 {
             0
         } else {
             let mut repeats = (self.upstairs - 1) / down;
@@ -198,7 +198,10 @@ impl Departing {
     /// Return how many steps it did, and how many of one train's come down.
     pub fn repeat_alone(&mut self, steps: i64) -> (i64, Pax) {
         let all_repeats = (self.upstairs * self.trains - 1).max(0) / self.last.capacity.max(1);
-        let steps = steps.min(i64::from(self.last.repeats.min(all_repeats)));
+        // Stop with at least one passenger upstairs, before their train could depart.
+        let waiting_repeats = (self.upstairs - PAX).max(0) / self.last.down.max(1);
+        let repeats = self.last.repeats.min(all_repeats).min(waiting_repeats);
+        let steps = steps.min(i64::from(repeats));
         (steps, self.repeat(steps as Pax))
     }
 
