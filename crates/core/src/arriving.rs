@@ -22,6 +22,8 @@ pub struct Arriving {
     pub up: PerVce<Pax>,
     /// Masks of the escalators going down this step.
     pub down: PerVce<i32>,
+    /// Whether anyone's coming down this step, taking a lane of each stair.
+    pub counterflow: bool,
     /// Passengers on the platform.
     pub on_platform: Pax,
     /// Passengers still walking to a VCE.
@@ -39,6 +41,7 @@ impl Arriving {
             heading: [0; _],
             up: [0; _],
             down: [0; _],
+            counterflow: false,
             on_platform: 0,
             walking: 0,
             reaching: Vec::new(),
@@ -66,10 +69,11 @@ impl Arriving {
         }
         let reaching = &mut self.reaching[self.now];
         self.now = (self.now + 1) % MAX_WALK;
+        let capacities = &rules.upward(self.counterflow).capacities;
         let (mut reached, mut total) = (0, 0);
         for vce in 0..MAX_VCES {
             let queue = self.queues[vce] + reaching[vce];
-            let up = queue.min(rules.capacities[vce]);
+            let up = queue.min(capacities[vce]);
             reached += reaching[vce];
             total += up;
             self.queues[vce] = queue - up;
@@ -87,12 +91,13 @@ impl Arriving {
         self.walking == 0
     }
 
-    /// `go_up` for `steps` at once, once `all_queued`.
+    /// `go_up` for `steps` at once, once `all_queued`, with nobody coming down.
     pub fn go_up_for(&mut self, rules: &Rules, steps: i64) -> Pax {
         let steps = steps.min(i64::from(Pax::MAX)) as Pax;
+        let capacities = &rules.upward(false).capacities;
         let mut total = 0;
         for vce in 0..MAX_VCES {
-            let up = self.queues[vce].min(rules.capacities[vce].saturating_mul(steps));
+            let up = self.queues[vce].min(capacities[vce].saturating_mul(steps));
             self.queues[vce] -= up;
             self.heading[vce] -= up;
             total += up;
@@ -102,13 +107,10 @@ impl Arriving {
     }
 
     /// Passengers each VCE can take down this step:
-    /// whatever capacity is left after those going up, unless they're too many to go against,
-    /// or it's an escalator going up.
+    /// whatever capacity is left after those going up, unless it's an escalator going up.
     pub fn down_capacities(&self, rules: &Rules) -> PerVce<Pax> {
         std::array::from_fn(|vce| {
-            (rules.capacities[vce] - self.up[vce])
-                & (rules.stairs[vce] | self.down[vce])
-                & mask(self.up[vce] <= rules.bidirectional_limits[vce])
+            (rules.capacities[vce] - self.up[vce]) & (rules.stairs[vce] | self.down[vce])
         })
     }
 }
@@ -155,8 +157,9 @@ impl<const LANES: usize> Doors<LANES> {
             if arriving.reaching.is_empty() {
                 arriving.reaching = vec![[0; _]; MAX_WALK];
             }
-            let lane_waits = rules.waits(&arriving.heading);
-            let lane_added = rules.waits(&[per_door[lane]; _]);
+            let upward = rules.upward(arriving.counterflow);
+            let lane_waits = upward.waits(&arriving.heading);
+            let lane_added = upward.waits(&[per_door[lane]; _]);
             for vce in 0..MAX_VCES {
                 let down = NEVER_KEY & arriving.down[vce] as TimeKey;
                 waits[vce][lane] = lane_waits[vce] | down | vce as TimeKey;

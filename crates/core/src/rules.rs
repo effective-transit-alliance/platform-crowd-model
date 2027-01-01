@@ -75,22 +75,36 @@ pub fn to_f64(pax: Pax) -> f64 {
     f64::from(pax) / f64::from(PAX)
 }
 
+/// How fast passengers go up.
+pub struct Upward {
+    /// The most going up each VCE each step.
+    pub capacities: PerVce<Pax>,
+    /// How much later (in time keys, before `INDEX_BITS`) each passenger ahead makes the next go up.
+    wait_per_pax: PerVce<f32>,
+}
+
+impl Upward {
+    /// How long each VCE takes to take `pax` up, as time keys without an index.
+    pub fn waits(&self, pax: &PerVce<Pax>) -> PerVce<TimeKey> {
+        std::array::from_fn(|vce| {
+            ((pax[vce] as f32 * self.wait_per_pax[vce]) as i32 as TimeKey) << INDEX_BITS
+        })
+    }
+}
+
 /// A scenario's numbers in the simulation's units.
 pub struct Rules {
     pub scenario: Scenario,
     pub vces: usize,
     /// Each VCE's capacity in one direction each step.
     pub capacities: PerVce<Pax>,
-    /// The most going up each VCE each step with others still coming down it.
-    pub bidirectional_limits: PerVce<Pax>,
+    /// Going up while nobody's coming down, and while anyone is.
+    upward: [Upward; 2],
     /// Masks of each VCE's role.
     pub stairs: PerVce<i32>,
     pub reversible: PerVce<i32>,
     pub always_down: PerVce<i32>,
     pub any_reversible: bool,
-    /// How much later (in time keys, before `INDEX_BITS`) each passenger ahead makes the next go up.
-    wait_per_pax: PerVce<f32>,
-
     pub arriving_per_train: Pax,
     pub departing_per_train: Pax,
     /// The most each door lets through each step, alighting or boarding.
@@ -114,7 +128,9 @@ impl Rules {
         if everyone > to_f64(Pax::MAX) {
             return Err(format!("{everyone} passengers are more than `Pax` holds"));
         }
-        let slowest = scenario.vce_capacities.iter().copied();
+        let lanes = scenario.counterflow_lanes.iter();
+        let up = scenario.vce_capacities.iter().zip(lanes);
+        let slowest = up.map(|(capacity, lane)| capacity - lane);
         let slowest = slowest.fold(f64::INFINITY, f64::min);
         if slowest <= 0.0 || everyone / slowest > MAX_WAIT {
             return Err(format!("a VCE's capacity, {slowest} pax/s, is too low"));
@@ -142,15 +158,10 @@ impl Rules {
         };
         let role = |role: Role| per_vce(&|vce| mask(scenario.roles[vce] == role));
         let capacities = per_vce(&|vce| pax(scenario.vce_capacities[vce]));
-        let reversible = role(Role::Reversible);
-        Ok(Self {
-            vces,
+        let against_counterflow =
+            per_vce(&|vce| capacities[vce] - pax(scenario.counterflow_lanes[vce]));
+        let upward = |capacities: PerVce<Pax>| Upward {
             capacities,
-            bidirectional_limits: per_vce(&|vce| pax(scenario.bidirectional_limits[vce])),
-            stairs: role(Role::Stair),
-            reversible,
-            always_down: role(Role::Down),
-            any_reversible: reversible.contains(&mask(true)),
             wait_per_pax: std::array::from_fn(|vce| {
                 if vce >= vces || scenario.vce_choice_nearest {
                     0.0
@@ -158,6 +169,16 @@ impl Rules {
                     KEYS_PER_SECOND as f32 / capacities[vce] as f32
                 }
             }),
+        };
+        let reversible = role(Role::Reversible);
+        Ok(Self {
+            vces,
+            capacities,
+            upward: [upward(capacities), upward(against_counterflow)],
+            stairs: role(Role::Stair),
+            reversible,
+            always_down: role(Role::Down),
+            any_reversible: reversible.contains(&mask(true)),
             arriving_per_train: pax(scenario.arriving_pax_per_train),
             departing_per_train: pax(scenario.departing_pax_per_train),
             door_rate: pax(scenario.door_flow_rate),
@@ -167,11 +188,9 @@ impl Rules {
         })
     }
 
-    /// How long each VCE takes to take `pax` up, as time keys without an index.
-    pub fn waits(&self, pax: &PerVce<Pax>) -> PerVce<TimeKey> {
-        std::array::from_fn(|vce| {
-            ((pax[vce] as f32 * self.wait_per_pax[vce]) as i32 as TimeKey) << INDEX_BITS
-        })
+    /// How fast passengers go up while others are coming down (`counterflow`) or not.
+    pub fn upward(&self, counterflow: bool) -> &Upward {
+        &self.upward[usize::from(counterflow)]
     }
 
     /// When each train's scheduled to arrive.

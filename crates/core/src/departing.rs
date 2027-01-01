@@ -94,6 +94,11 @@ impl Departing {
         self.release_time <= time && self.upstairs > 0
     }
 
+    /// Whether any of `groups` are coming down at `time`.
+    pub fn any_coming_down(groups: &[Self], time: i64) -> bool {
+        groups.iter().any(|group| group.coming_down(time))
+    }
+
     /// How many of `groups` are upstairs and coming down at `time`, and a bit for each that is.
     pub fn sharing(groups: &[Self], time: i64) -> (Pax, u64) {
         let (mut all_upstairs, mut sharing) = (0, 0);

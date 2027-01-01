@@ -153,6 +153,7 @@ pub fn simulate(rules: &Rules, train_east_end: f64, record: bool) -> CoreResult 
                 .map(|train| train.remaining)
                 .sum::<Pax>();
         arriving.set_directions(rules, still_alighting);
+        arriving.counterflow = Departing::any_coming_down(&groups, time);
         let off: Pax = trains.iter().map(|train| train.off).sum();
         if off > 0 {
             doors.choose_vces(rules, [(&mut arriving, off)]);
@@ -182,11 +183,12 @@ pub fn simulate(rules: &Rules, train_east_end: f64, record: bool) -> CoreResult 
         let all_down: Pax = trains.iter().map(|train| train.down).sum();
 
         max_up = max_up.max(up);
-        // Capacity of the VCEs going up now, not counting escalators going down.
+        // Capacity going up now, not counting escalators going down or stairs' lanes for others.
+        let capacities = &rules.upward(arriving.counterflow).capacities;
         let capacity: Pax = vces
             .clone()
             .filter(|&vce| arriving.down[vce] == 0)
-            .map(|vce| rules.capacities[vce])
+            .map(|vce| capacities[vce])
             .sum();
         if up >= capacity {
             summary.time_at_capacity += 1;

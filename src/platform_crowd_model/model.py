@@ -256,14 +256,17 @@ class Assumptions:
     From the ETA report.
     """
 
-    bidirectional_stair_flow_limit: Annotated[
-        float, Field(name="Bidirectional Stair Flow Limit", units="pax/min/ft")
-    ] = 10
+    counterflow_lane_width: Annotated[float, Field(name="Counterflow Lane Width", units="ft")] = (
+        30 / 12
+    )
     """
-    Nobody comes down while the upward flow exceeds this.
-    The ETA report says there's no bidirectional flow on stairs worse than LOS C,
-    i.e. above the LOS C/D boundary, 10 pax/min/ft.
-    Otherwise, both directions share `stair_capacity`.
+    Width of each stair kept for passengers coming down while any are,
+    or half of the stair's if that's narrower.
+    Those going up get the rest, and those coming down whatever they leave of it, too.
+    The TCQSM says "it is usually assumed that at least one pedestrian lane is fully occupied
+    by counter-flow, even if the volume is significantly less than the capacity of the lane",
+    in its platform clearance analysis, with a lane being 30 in. (p. 10-60, and p. 10-48):
+    https://onlinepubs.trb.org/onlinepubs/tcrp/tcrp_rpt_165ch-10.pdf#page=64
     """
 
     platform_los_min_space: tuple[tuple[str, float], ...] = (
@@ -340,6 +343,17 @@ def vce_capacity(vce: Vce, assumptions: Assumptions) -> float:
     )
 
 
+def counterflow_lane(vce: Vce, assumptions: Assumptions) -> float:
+    """
+    How much of `vce`'s capacity (pax/s) passengers coming down take while any are,
+    per `Assumptions.counterflow_lane_width`, or none for an escalator, which is one-way.
+    """
+    if vce.type == VceType.ESCALATOR:
+        return 0
+    lane_width = min(assumptions.counterflow_lane_width, vce.width / 2)
+    return stair_flow(assumptions.stair_capacity, lane_width)
+
+
 def platform_crowd_los(space_per_pax: float, assumptions: Assumptions) -> str:
     """
     :param space_per_pax: space per passenger on the platform (ft^2/pax)
@@ -392,7 +406,7 @@ class Field:
         if typing.get_origin(annotated_type) is not Annotated:
             return None
         (self,) = cast(type[Annotated[Any, Any]], annotated_type).__metadata__
-        assert type(self) is cls, f"{type(self)} supposed to be f{cls}"
+        assert type(self) is cls, f"{type(self)} supposed to be {cls}"
         return self
 
 
@@ -1079,7 +1093,8 @@ class CoreScenario:
     usable_area: float
     vce_capacities: list[float]
     """Each VCE's capacity in one direction (pax/s)."""
-    bidirectional_limits: list[float]
+    counterflow_lanes: list[float]
+    """How much of it others coming down take while anyone is (pax/s)."""
     roles: list[Role]
     vce_west_ends: list[float]
     vce_east_ends: list[float]
@@ -1132,9 +1147,7 @@ def core_scenario(params: Params) -> CoreScenario:
         departing_pax_per_train=float(assumptions.departing_pax_per_train),
         usable_area=params.platform_area * assumptions.usable_platform_area_multiplier,
         vce_capacities=[vce_capacity(vce, assumptions) for vce in vces],
-        bidirectional_limits=[
-            stair_flow(assumptions.bidirectional_stair_flow_limit, vce.width) for vce in vces
-        ],
+        counterflow_lanes=[counterflow_lane(vce, assumptions) for vce in vces],
         roles=roles,
         vce_west_ends=[vce.west_end for vce in vces],
         vce_east_ends=[vce.east_end for vce in vces],
@@ -1231,28 +1244,55 @@ def simulate(
     if not record_time_series:
         return time_series, summary
     assumptions = params.assumptions
-    for step, time in enumerate(result.times):
-        vce_up_rates = [up_rate for _queue, up_rate in result.vces[step]]
+    # Each of `result`'s columns is converted from Rust every time it's read, so read each once.
+    vces = result.vces
+    for (
+        time,
+        arriving,
+        off_rate,
+        on_rate,
+        down_rate,
+        departing_pax,
+        total_pax,
+        space_per_pax,
+        up_rate,
+        net_rate,
+        vce_values,
+    ) in zip(
+        result.times,
+        result.arriving_pax_waiting_on_platform,
+        result.off_rate,
+        result.on_rate,
+        result.down_rate,
+        result.departing_pax_on_platform,
+        result.total_pax_on_platform,
+        result.platform_crowding,
+        result.up_rate,
+        result.net_pax_flow_rate,
+        vces,
+        strict=True,
+    ):
+        vce_up_rates = [vce_up_rate for _queue, vce_up_rate in vce_values]
         time_series.instants.append(
             Instant(
                 time=time * TIME_STEP,
-                arriving_pax_waiting_on_platform=result.arriving_pax_waiting_on_platform[step],
-                off_rate=result.off_rate[step],
-                on_rate=result.on_rate[step],
-                down_rate=result.down_rate[step],
-                departing_pax_on_platform=result.departing_pax_on_platform[step],
-                total_pax_on_platform=result.total_pax_on_platform[step],
-                platform_crowding=result.platform_crowding[step],
-                up_rate=result.up_rate[step],
-                net_pax_flow_rate=result.net_pax_flow_rate[step],
-                platform_crowd_los=platform_crowd_los(result.platform_crowding[step], assumptions),
+                arriving_pax_waiting_on_platform=arriving,
+                off_rate=off_rate,
+                on_rate=on_rate,
+                down_rate=down_rate,
+                departing_pax_on_platform=departing_pax,
+                total_pax_on_platform=total_pax,
+                platform_crowding=space_per_pax,
+                up_rate=up_rate,
+                net_pax_flow_rate=net_rate,
+                platform_crowd_los=platform_crowd_los(space_per_pax, assumptions),
                 egress_los=worst_egress_los(params.vces, vce_up_rates, assumptions),
             )
         )
     time_series.trains = [
         [list(values) for values in train_values] for train_values in result.train_values
     ]
-    time_series.vces = [[list(values) for values in vce_values] for vce_values in result.vces]
+    time_series.vces = [[list(values) for values in vce_values] for vce_values in vces]
     return time_series, summary
 
 
@@ -1532,7 +1572,7 @@ def run_model(params: Params, charts: bool) -> str:
             / (
                 f"{params.filename_prefix}"
                 f"_{params.arriving_pax_per_train}"
-                f"_{params.arriving_pax_per_train}"
+                f"_{params.assumptions.departing_pax_per_train}"
                 f"_{round(headway.total_seconds())}s"
             ),
         )
